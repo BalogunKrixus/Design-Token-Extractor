@@ -359,7 +359,7 @@
   gap: 6px;
 }
 .dte-swatch {
-  appearance: none; border: 0; padding: 0;
+  appearance: none; padding: 0;
   /* Explicitly transparent. Without this the UA's ButtonFace shows through
      every translucent chip — a light grey block behind a 6% shadow colour,
      which is both ugly in dark mode and a misrepresentation of the value in
@@ -367,15 +367,18 @@
   background: transparent;
   position: relative;
   aspect-ratio: 1;
-  border-radius: var(--dte-r-md);
   cursor: pointer;
   overflow: hidden;
-  /* An inner hairline keeps a white swatch visible on paper and a near-black
-     one visible in dark mode, without a border that alters the colour. */
-  box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.28);
+
+  /* A real border, not an inner hairline. A white chip on near-white paper has
+     to read as a bounded object with an edge you can point at; an 0.28-alpha
+     inner ring left it looking like a hole in the panel. */
+  border: 1px solid var(--dte-line-2);
+  border-radius: var(--dte-r-md);
   transition: transform var(--dte-base) var(--dte-ease),
-              box-shadow var(--dte-fast) var(--dte-ease-soft);
+              border-color var(--dte-fast) var(--dte-ease-soft);
 }
+.dte-swatch:hover { border-color: var(--dte-ink-3); }
 /* Translucent colours are shown over a checkerboard, the one convention every
    designer already reads correctly. */
 .dte-swatch::before {
@@ -408,21 +411,31 @@
   background: var(--dte-paper);
 }
 
-/* Deselection is the state worth drawing. Everything is selected to begin
-   with, so a tick on every swatch would put fourteen badges on screen to say
-   "nothing has happened yet" — the excluded ones are what the eye needs to
-   find, and they carry a strikethrough rule that survives any swatch colour. */
+/* Selection is confirmed, not merely implied.
+   A tick in the corner of every included swatch, drawn in whichever of black or
+   white is legible on that colour, so the state is readable at a glance instead
+   of having to be inferred from what is *missing*. */
 .dte-swatch-tick {
-  position: absolute; inset: 0;
+  position: absolute; top: 4px; right: 4px;
+  width: 16px; height: 16px;
+  border-radius: 50%;
   display: grid; place-items: center;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  transform: scale(0.4);
   opacity: 0;
-  background: var(--dte-paper);
-  transition: opacity var(--dte-fast) var(--dte-ease-soft);
+  transition: opacity var(--dte-fast) var(--dte-ease-soft),
+              transform var(--dte-base) var(--dte-ease);
 }
-.dte-swatch[aria-pressed="false"] .dte-swatch-tick { opacity: 0.55; }
-.dte-swatch[aria-pressed="false"] { box-shadow: inset 0 0 0 1px var(--dte-line-2); }
-.dte-swatch[aria-pressed="false"] .dte-swatch-fill { opacity: 0.3; }
-.dte-swatch[aria-pressed="false"]:hover .dte-swatch-fill { opacity: 0.6; }
+.dte-swatch[aria-pressed="true"] .dte-swatch-tick { opacity: 1; transform: none; }
+
+/* Excluded: the colour drains away and the border goes dashed, so a skipped
+   swatch is unmistakable next to a kept one. */
+.dte-swatch[aria-pressed="false"] {
+  border-style: dashed;
+  border-color: var(--dte-ink-3);
+}
+.dte-swatch[aria-pressed="false"] .dte-swatch-fill { opacity: 0.16; }
+.dte-swatch[aria-pressed="false"]:hover .dte-swatch-fill { opacity: 0.45; }
 
 /* Colour detail, revealed under the grid on click. */
 .dte-detail {
@@ -464,15 +477,33 @@
 .dte-type-rows { display: grid; gap: 2px; }
 .dte-type-row {
   appearance: none; border: 0; background: none;
+  position: relative;
   width: 100%; text-align: left;
-  padding: 10px var(--dte-2);
+  padding: 10px 30px 10px var(--dte-2);
   border-radius: var(--dte-r-md);
   cursor: pointer;
   display: grid; gap: 3px;
   transition: background var(--dte-fast) var(--dte-ease-soft), opacity var(--dte-fast) linear;
 }
 .dte-type-row:hover { background: var(--dte-sunken); }
-.dte-type-row[aria-pressed="false"] { opacity: 0.36; }
+.dte-row-tick {
+  position: absolute; top: 50%; right: 6px;
+  transform: translateY(-50%) scale(0.4);
+  width: 17px; height: 17px;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--dte-selected);
+  color: var(--dte-selected-ink);
+  opacity: 0;
+  transition: opacity var(--dte-fast) var(--dte-ease-soft),
+              transform var(--dte-base) var(--dte-ease);
+}
+[aria-pressed="true"] > .dte-row-tick { opacity: 1; transform: translateY(-50%); }
+
+/* On a tile the tick sits in the corner rather than on the edge. */
+.dte-tile > .dte-row-tick { top: 6px; right: 6px; transform: scale(0.4); }
+.dte-tile[aria-pressed="true"] > .dte-row-tick { transform: none; }
+.dte-type-row[aria-pressed="false"] { opacity: 0.32; }
 .dte-type-row[aria-pressed="false"]:hover { opacity: 0.62; }
 
 /* The specimen is the label: the step's own name, set in the step's own
@@ -520,18 +551,19 @@
 .dte-space-rows { display: grid; gap: 1px; }
 .dte-space-row {
   appearance: none; border: 0; background: none;
+  position: relative;
   width: 100%; text-align: left;
   display: grid;
   grid-template-columns: 46px 1fr;
   align-items: center;
   gap: var(--dte-3);
-  padding: 5px var(--dte-2);
+  padding: 5px 30px 5px var(--dte-2);
   border-radius: var(--dte-r-sm);
   cursor: pointer;
   transition: background var(--dte-fast) var(--dte-ease-soft), opacity var(--dte-fast) linear;
 }
 .dte-space-row:hover { background: var(--dte-sunken); }
-.dte-space-row[aria-pressed="false"] { opacity: 0.36; }
+.dte-space-row[aria-pressed="false"] { opacity: 0.32; }
 .dte-space-row[aria-pressed="false"]:hover { opacity: 0.62; }
 .dte-space-value {
   font-family: var(--dte-mono);
@@ -574,6 +606,7 @@
 .dte-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--dte-2); }
 .dte-tile {
   appearance: none;
+  position: relative;
   background: var(--dte-raised);
   border: 1px solid var(--dte-line);
   border-radius: var(--dte-r-md);
@@ -585,7 +618,7 @@
               opacity var(--dte-fast) linear;
 }
 .dte-tile:hover { border-color: var(--dte-line-2); transform: translateY(-2px); }
-.dte-tile[aria-pressed="false"] { opacity: 0.36; }
+.dte-tile[aria-pressed="false"] { opacity: 0.32; border-style: dashed; }
 .dte-tile[aria-pressed="false"]:hover { opacity: 0.62; }
 
 /* The radius preview shows one corner large enough to judge, rather than a
@@ -603,12 +636,61 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Shadows are painted on a stage matching the scanned page's own dominant
-   background — a shadow designed for white is invisible on a dark panel, and
-   showing it there would misrepresent it. */
+/* Shadows get rows, not tiles: the preview says how it feels, the numbers say
+   how to rebuild it, and both belong on screen at once. */
+.dte-shadow-rows { display: grid; gap: 6px; }
+.dte-shadow-row {
+  appearance: none;
+  position: relative;
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  align-items: center;
+  gap: var(--dte-3);
+  width: 100%; text-align: left;
+  padding: 10px 30px 10px 10px;
+  background: var(--dte-raised);
+  border: 1px solid var(--dte-line);
+  border-radius: var(--dte-r-md);
+  cursor: pointer;
+  transition: border-color var(--dte-fast) var(--dte-ease-soft),
+              opacity var(--dte-fast) linear;
+}
+.dte-shadow-row:hover { border-color: var(--dte-line-2); }
+.dte-shadow-row[aria-pressed="false"] { opacity: 0.32; border-style: dashed; }
+.dte-shadow-row[aria-pressed="false"]:hover { opacity: 0.62; }
+
+.dte-shadow-body { display: grid; gap: 5px; min-width: 0; }
+.dte-shadow-name { display: flex; align-items: center; gap: 6px; }
+.dte-shadow-name b {
+  font-size: var(--dte-t-small); font-weight: 650;
+  font-family: var(--dte-mono);
+}
+.dte-shadow-specs { display: grid; gap: 3px; }
+.dte-shadow-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+
+/* Key and value together, so "y 8" cannot be misread as two numbers. */
+.dte-spec { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; }
+.dte-spec-key {
+  font-size: 9px; font-weight: 650;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--dte-ink-3);
+}
+.dte-spec-val {
+  font-family: var(--dte-mono);
+  font-size: var(--dte-t-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--dte-ink-2);
+}
+.dte-spec--colour { gap: 5px; align-items: center; }
+.dte-spec-chip {
+  width: 11px; height: 11px; border-radius: 3px;
+  border: 1px solid var(--dte-line-2);
+  flex: none;
+}
+
 .dte-shadow-stage {
-  width: 100%;
-  height: 60px;
+  width: 78px;
+  height: 56px;
   border-radius: var(--dte-r-sm);
   display: grid; place-items: center;
   overflow: hidden;
@@ -779,6 +861,70 @@
   font-size: var(--dte-t-micro);
   color: var(--dte-ink-3);
   white-space: nowrap;
+}
+
+/* "Which one do I want?" — collapsed by default so the three choices stay the
+   focus, but present, because a designer who has never met a token pipeline
+   should not have to leave the panel to find out what these files are. */
+.dte-help { margin-top: 2px; }
+.dte-help-summary {
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--dte-t-meta);
+  font-weight: 550;
+  color: var(--dte-ink-2);
+  padding: 6px 0;
+  display: flex; align-items: center; gap: 6px;
+}
+.dte-help-summary::-webkit-details-marker { display: none; }
+.dte-help-summary::before {
+  content: "";
+  width: 5px; height: 5px;
+  border-right: 1.4px solid currentColor;
+  border-bottom: 1.4px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--dte-fast) var(--dte-ease);
+}
+.dte-help[open] .dte-help-summary::before { transform: rotate(45deg); }
+.dte-help-summary:hover { color: var(--dte-ink); }
+
+.dte-help-body-wrap {
+  display: grid; gap: 10px;
+  padding: 8px 0 4px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+.dte-help-item { display: grid; gap: 2px; }
+.dte-help-name {
+  font-size: var(--dte-t-micro);
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--dte-ink-3);
+}
+.dte-help-body {
+  margin: 0;
+  font-size: var(--dte-t-meta);
+  line-height: 1.55;
+  color: var(--dte-ink-2);
+}
+.dte-help-body b { color: var(--dte-ink); font-weight: 600; }
+.dte-help-body code {
+  font-family: var(--dte-mono);
+  font-size: 10px;
+  background: var(--dte-sunken);
+  border-radius: 4px;
+  padding: 1px 4px;
+  color: var(--dte-ink);
+}
+
+.dte-done-next {
+  font-size: var(--dte-t-meta);
+  color: var(--dte-ink-2);
+  text-align: center;
+  max-width: 30ch;
+  line-height: 1.5;
+  margin-top: 2px;
 }
 
 /* The moment: the sheet's contents are replaced by a single confirmation that

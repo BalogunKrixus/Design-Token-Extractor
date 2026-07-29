@@ -63,6 +63,11 @@
     { key: 'shadows', label: 'Shadows', icon: 'shadow' },
   ];
 
+  /** The selection tick every non-swatch control carries, so "included" reads
+   *  the same way in every section. */
+  const rowTick = () =>
+    el('span', { class: 'dte-row-tick', 'aria-hidden': 'true', svg: icons.check(11) });
+
   /** Beyond this the grid is truncated with an explicit way to see the rest. */
   const COLOR_PREVIEW = 48;
 
@@ -308,19 +313,21 @@
     /** Build one section from whatever of the result is ready, and reveal it. */
     revealSection(key) {
       const r = this.state.result;
-      const node = {
+
+      // Select first, build second. The controls read their pressed state at
+      // build time, so populating the selection afterwards rendered every
+      // swatch, row and tile in its *excluded* style — drained of colour and
+      // ticked off — while the footer correctly reported all of them selected.
+      for (const v of sectionValues(r, key)) this.state.selection.add(v.id);
+
+      this.sections.append({
         colors: () => this._colorSection(r.colors),
         type: () => this._typeSection(r.type),
         spacing: () => this._spacingSection(r.spacing),
         radii: () => this._radiusSection(r.shape),
         shadows: () => this._shadowSection(r.shape, r),
-      }[key]();
+      }[key]());
 
-      // Selecting as each section lands is what makes the footer count climb
-      // rather than snap into place at the end.
-      for (const v of sectionValues(r, key)) this.state.selection.add(v.id);
-
-      this.sections.append(node);
       this._renderFoot();
     }
 
@@ -420,6 +427,12 @@
 
       shown.forEach((v, i) => {
         const selected = this.state.selection.has(v.id);
+        // The tick has to be legible on this colour specifically, so it is
+        // drawn in whichever of black or white contrasts with it — composited
+        // over white first, since a translucent chip sits on the checkerboard.
+        const flat = color.over(v.rgba, { r: 255, g: 255, b: 255 });
+        const tickBg = color.toHex(color.readableInk(flat));
+        const tickInk = tickBg === '#000000' ? '#FFFFFF' : '#000000';
 
         const btn = el('button', {
           type: 'button',
@@ -442,7 +455,11 @@
           v.alpha < 0.9
             ? el('span', { class: 'dte-swatch-alpha', text: `${Math.round(v.alpha * 100)}%` })
             : null,
-          el('span', { class: 'dte-swatch-tick', svg: icons.excluded(16) }));
+          el('span', {
+            class: 'dte-swatch-tick',
+            style: `background:${tickBg};color:${tickInk}`,
+            svg: icons.check(10),
+          }));
 
         grid.append(btn);
       });
@@ -614,7 +631,8 @@
               `font-style:${step.italic ? 'italic' : 'normal'}`,
             text: step.name,
           }),
-          metaRow);
+          metaRow,
+          rowTick());
 
         rows.append(btn);
       }
@@ -687,7 +705,8 @@
         },
           el('span', { class: 'dte-space-value', text: `${util.round(v.value, 1)}` }),
           el('span', { class: 'dte-space-track' },
-            el('span', { class: 'dte-space-bar', style: `width:${width}%` })));
+            el('span', { class: 'dte-space-bar', style: `width:${width}%` })),
+          rowTick());
 
         rows.append(btn);
       }
@@ -739,7 +758,8 @@
           on: { click: () => this._toggle(r.id, btn) },
         },
           el('span', { class: 'dte-radius-demo', style: `border-top-left-radius:${preview}` }),
-          el('span', { class: 'dte-tile-label', text: r.pill ? 'full' : r.css }));
+          el('span', { class: 'dte-tile-label', text: r.pill ? 'full' : r.css }),
+          rowTick());
 
         tiles.append(btn);
       }
@@ -761,20 +781,53 @@
       const stage = result.meta.pageBackground || '#FFFFFF';
       const stageInk = color.toHex(color.readableInk(color.parse(stage) || { r: 255, g: 255, b: 255 }));
 
-      // Named exactly as the export names them, so the tile a designer picked
+      // Named exactly as the export names them, so the row a designer picked
       // and the --shadow-md in the file they open are recognisably the same.
       const names = formats.nameShadows(shape.shadows);
 
-      const tiles = el('div', { class: 'dte-tiles' });
+      // Rows rather than tiles. A preview tells you how a shadow feels; the
+      // numbers tell you how to rebuild it, and needing to click each one to
+      // read four values is friction for no reason.
+      const rows = el('div', { class: 'dte-shadow-rows' });
+
       for (const s of shape.shadows) {
         const selected = this.state.selection.has(s.id);
-        const name = names.get(s.id);
+
+        const specs = el('div', { class: 'dte-shadow-specs' });
+        for (const layer of s.layers) {
+          const parts = [
+            ['x', util.round(layer.x, 1)],
+            ['y', util.round(layer.y, 1)],
+            ['blur', util.round(layer.blur, 1)],
+          ];
+          if (layer.spread) parts.push(['spread', util.round(layer.spread, 1)]);
+
+          const line = el('div', { class: 'dte-shadow-line' });
+          for (const [label, value] of parts) {
+            line.append(el('span', { class: 'dte-spec' },
+              el('span', { class: 'dte-spec-key', text: label }),
+              el('span', { class: 'dte-spec-val', text: String(value) })));
+          }
+          line.append(el('span', { class: 'dte-spec dte-spec--colour' },
+            el('span', {
+              class: 'dte-spec-chip',
+              style: `background:${layer.rgba ? color.toHexA(layer.rgba) : 'currentColor'}`,
+            }),
+            el('span', {
+              class: 'dte-spec-val',
+              text: layer.rgba
+                ? `${color.toHex(layer.rgba)} ${Math.round((layer.alpha ?? 1) * 100)}%`
+                : 'currentColor',
+            })));
+          if (layer.inset) line.append(el('span', { class: 'dte-tag', text: 'inset' }));
+          specs.append(line);
+        }
 
         const btn = el('button', {
           type: 'button',
-          class: 'dte-tile',
+          class: 'dte-shadow-row',
           'aria-pressed': String(selected),
-          'aria-label': `Shadow ${s.css}, used ${s.count} times`,
+          'aria-label': `Shadow ${names.get(s.id)}: ${s.css}. Used ${s.count} times.`,
           data: { id: s.id },
           on: { click: () => this._toggle(s.id, btn) },
         },
@@ -784,12 +837,19 @@
               style: `background:${stage};box-shadow:${s.css};` +
                 `outline:0.5px solid ${stageInk}1A`,
             })),
-          el('span', { class: 'dte-tile-label', text: name }));
+          el('span', { class: 'dte-shadow-body' },
+            el('span', { class: 'dte-shadow-name' },
+              el('b', { text: names.get(s.id) }),
+              s.layers.length > 1
+                ? el('span', { class: 'dte-tag', text: `${s.layers.length} layers` })
+                : null),
+            specs),
+          rowTick());
 
-        tiles.append(btn);
+        rows.append(btn);
       }
 
-      const body = el('div', {}, tiles,
+      const body = el('div', {}, rows,
         el('p', { class: 'dte-note', style: 'margin:12px 0 0' },
           'Previewed on ',
           el('b', { text: stage }),
@@ -860,6 +920,12 @@
       this.exportBtn.focus();
     }
 
+    /**
+     * Three formats, described by what you do with them rather than by what
+     * they are. "W3C token format" tells a designer nothing; "feed it to
+     * Style Dictionary to generate CSS, iOS and Android from one file" tells
+     * them whether they want it.
+     */
     _renderSheet() {
       const n = this.state.selection.size;
       const site = this.state.result?.meta.site || 'page';
@@ -872,19 +938,45 @@
         el('span', { class: 'dte-format-body' },
           el('span', { class: 'dte-format-name', text: name }),
           el('span', { class: 'dte-format-desc', text: desc })),
-        el('span', {
-          class: 'dte-format-file',
-          text: `.${formats.FILES[key].ext}`,
-        }));
+        el('span', { class: 'dte-format-file', text: `.${formats.FILES[key].ext}` }));
+
+      const helpItem = (name, ...lines) =>
+        el('div', { class: 'dte-help-item' },
+          el('div', { class: 'dte-help-name', text: name }),
+          el('p', { class: 'dte-help-body' }, ...lines));
+
+      const help = el('details', { class: 'dte-help' },
+        el('summary', { class: 'dte-help-summary' }, 'Which one do I want?'),
+        el('div', { class: 'dte-help-body-wrap' },
+          helpItem('CSS variables',
+            'For a website or app you are building. Put the file in your project, ',
+            'import it once, then use any token like ',
+            el('code', { text: 'color: var(--color-blue-500)' }),
+            '. Nothing else to install.'),
+          helpItem('JSON design tokens',
+            'For a token pipeline. It is the W3C standard format, so a tool like ',
+            el('b', { text: 'Style Dictionary' }),
+            ' can turn this one file into CSS, iOS, Android and Tailwind together. ',
+            'If you do not already use such a tool, take the CSS instead.'),
+          helpItem('Figma styles',
+            el('b', { text: 'Figma cannot open a JSON file on its own.' }),
+            ' Install the free ',
+            el('b', { text: 'Tokens Studio for Figma' }),
+            ' plugin, open it inside your Figma file, and import this file there. ',
+            'It creates real colour, text and effect styles you can apply to layers.')));
 
       this.sheet.replaceChildren(
         el('div', { class: 'dte-sheet-head' },
           el('div', { class: 'dte-sheet-title', text: 'Export' }),
           el('div', { class: 'dte-sheet-sub', text: `${util.plural(n, 'token')} · ${site}` })),
         el('div', { class: 'dte-formats' },
-          formatRow('css', 'CSS variables', 'Custom properties, ready to drop into a stylesheet'),
-          formatRow('json', 'JSON design tokens', 'W3C token format, for Style Dictionary and friends'),
-          formatRow('figma', 'Figma styles', 'Colour, text and effect styles in Figma\'s own shape')),
+          formatRow('css', 'CSS variables',
+            'Paste into a stylesheet and use with var()'),
+          formatRow('json', 'JSON design tokens',
+            'For Style Dictionary and other token tooling'),
+          formatRow('figma', 'Figma styles',
+            'Import with the Tokens Studio plugin')),
+        help,
         el('div', { style: 'display:flex;justify-content:flex-end' },
           el('button', {
             type: 'button', class: 'dte-link', text: 'Cancel',
@@ -893,6 +985,13 @@
       );
     }
 
+    /** One line telling the user what to do with the file they just got. */
+    static NEXT_STEP = {
+      css: 'Import it in your stylesheet, then use var(--token-name).',
+      json: 'Feed it to Style Dictionary or another token tool.',
+      figma: 'Open Tokens Studio in Figma and import it there.',
+    };
+
     async _doExport(format) {
       const info = await this.handlers.onExport(format, this.state.selection);
       if (!info) return;
@@ -900,12 +999,16 @@
       this.sheet.replaceChildren(el('div', { class: 'dte-done' },
         svgNode(icons.done(40)),
         el('div', { class: 'dte-done-title', text: 'Saved' }),
-        el('div', { class: 'dte-done-file', text: info.filename })));
+        el('div', { class: 'dte-done-file', text: info.filename }),
+        el('div', { class: 'dte-done-next', text: Panel.NEXT_STEP[format] })));
 
-      this._announce(`${info.filename} downloaded. ${util.plural(info.count, 'token')} exported.`);
+      this._announce(
+        `${info.filename} downloaded. ${util.plural(info.count, 'token')} exported. ` +
+        Panel.NEXT_STEP[format]);
 
-      // Long enough to register, short enough that nobody has to dismiss it.
-      const hold = util.prefersReducedMotion() ? 900 : 1700;
+      // Long enough to read the next step, short enough that nobody has to
+      // dismiss it by hand.
+      const hold = util.prefersReducedMotion() ? 1400 : 2600;
       clearTimeout(this._doneTimer);
       this._doneTimer = setTimeout(() => this.closeSheet(), hold);
     }

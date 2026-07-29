@@ -353,6 +353,22 @@ const selection = await page.evaluate(async () => {
 });
 check('selection: everything found is selected by default', selection.before > 10,
   `${selection.before} tokens`);
+
+// The footer counted the Set while the controls had been built before it was
+// populated, so every value rendered in its excluded style. The two views of
+// the same state have to agree.
+const agree = await page.evaluate(() => {
+  const app = globalThis.__DTE__.app;
+  const nodes = [...app.shadow.querySelectorAll('[data-id]')];
+  return {
+    rendered: nodes.filter((n) => n.getAttribute('aria-pressed') === 'true').length,
+    inState: nodes.filter((n) => app.panel.state.selection.has(n.dataset.id)).length,
+    total: nodes.length,
+  };
+});
+check('selection: what is drawn as selected matches what will be exported',
+  agree.rendered === agree.inState && agree.rendered === agree.total,
+  `${agree.rendered} drawn, ${agree.inState} in state, ${agree.total} controls`);
 check('selection: clicking a swatch deselects it',
   selection.afterOne === selection.before - 1 && selection.pressed === 'false');
 check('selection: a section can be cleared and restored in one click',
@@ -372,6 +388,85 @@ const collapse = await page.evaluate(() => {
 check('colour: "keep one from each" deselects the duplicates only',
   collapse && collapse.after < collapse.before,
   collapse ? `${collapse.before} → ${collapse.after}` : 'control not offered');
+
+/* --- selection has to be legible, not inferred --- */
+
+const affordance = await page.evaluate(async () => {
+  const settle = () => new Promise((r) => setTimeout(r, 260));
+  const sr = globalThis.__DTE__.app.shadow;
+  const app = globalThis.__DTE__.app;
+
+  const swatch = sr.querySelector('.dte-swatch');
+  const cs = getComputedStyle(swatch);
+  const tick = swatch.querySelector('.dte-swatch-tick');
+  const wasPressed = swatch.getAttribute('aria-pressed');
+  const onOpacity = parseFloat(getComputedStyle(tick).opacity);
+
+  swatch.click();
+  // The tick fades rather than vanishing, so reading it in the same tick as
+  // the click measures the start of the transition, not its end.
+  await settle();
+  const offOpacity = parseFloat(getComputedStyle(tick).opacity);
+  const offStyle = getComputedStyle(swatch).borderStyle;
+  const offFill = parseFloat(getComputedStyle(swatch.querySelector('.dte-swatch-fill')).opacity);
+  swatch.click();
+  await settle();
+
+  // Every selectable control, in every section, must carry the same signal.
+  const withTicks = ['.dte-type-row', '.dte-space-row', '.dte-tile', '.dte-shadow-row']
+    .map((sel) => {
+      const node = sr.querySelector(sel);
+      return { sel, has: !!node?.querySelector('.dte-row-tick'),
+               shown: node ? parseFloat(getComputedStyle(node.querySelector('.dte-row-tick')).opacity) : 0 };
+    });
+
+  void app;
+  return {
+    borderWidth: parseFloat(cs.borderTopWidth),
+    borderColour: cs.borderTopColor,
+    wasPressed,
+    onOpacity,
+    offOpacity,
+    offStyle,
+    offFill,
+    withTicks,
+  };
+});
+
+check('colour: every swatch has a real border, so a white chip is still an object',
+  affordance.borderWidth >= 1 && !/rgba\(.*, 0\)/.test(affordance.borderColour),
+  `${affordance.borderWidth}px ${affordance.borderColour}`);
+check('selection: a selected swatch shows a tick',
+  affordance.onOpacity === 1 && affordance.offOpacity === 0,
+  `pressed=${affordance.wasPressed} on=${affordance.onOpacity} off=${affordance.offOpacity}`);
+check('selection: a deselected swatch drains its colour and goes dashed',
+  affordance.offStyle === 'dashed' && affordance.offFill < 0.25,
+  `${affordance.offStyle}, fill ${affordance.offFill}`);
+check('selection: type, spacing, radius and shadow all carry the same tick',
+  affordance.withTicks.every((t) => t.has && t.shown === 1),
+  affordance.withTicks.filter((t) => !t.has).map((t) => t.sel).join(', ') || 'all four');
+
+/* --- shadows have to be readable without clicking --- */
+
+const shadows = await page.evaluate(() => {
+  const sr = globalThis.__DTE__.app.shadow;
+  const rows = [...sr.querySelectorAll('.dte-shadow-row')];
+  return rows.map((r) => ({
+    keys: [...r.querySelectorAll('.dte-spec-key')].map((n) => n.textContent),
+    values: [...r.querySelectorAll('.dte-spec-val')].map((n) => n.textContent),
+    hasPreview: !!r.querySelector('.dte-shadow-demo'),
+    hasChip: !!r.querySelector('.dte-spec-chip'),
+    name: r.querySelector('.dte-shadow-name b')?.textContent,
+  }));
+});
+check('shadow: each row shows offset, blur and colour without a click',
+  shadows.every((r) => r.keys.includes('x') && r.keys.includes('y') &&
+    r.keys.includes('blur') && r.hasChip),
+  shadows[0] ? `${shadows[0].keys.join(' ')} + colour` : 'none');
+check('shadow: the numbers sit beside a live preview, not instead of it',
+  shadows.every((r) => r.hasPreview));
+check('shadow: rows are named the way the export names them',
+  shadows.map((r) => r.name).join() === 'xs,sm', shadows.map((r) => r.name).join(', '));
 
 /* --- keyboard --- */
 const keys = await page.evaluate(() => {
@@ -513,6 +608,11 @@ const moment = await page.evaluate(async () => {
   const sheetOpen = panel.dataset.sheet === 'true';
   const formats = sr.querySelectorAll('.dte-format').length;
   const sheetY = sr.querySelector('.dte-sheet').getBoundingClientRect().top;
+  const descs = [...sr.querySelectorAll('.dte-format-desc')].map((n) => n.textContent);
+  const helpEl = sr.querySelector('.dte-help');
+  const helpAvailable = !!helpEl;
+  const helpText = helpEl?.textContent || '';
+  const helpClosedByDefault = helpEl ? !helpEl.open : false;
 
   sr.querySelectorAll('.dte-format')[0].click();
   await new Promise((r) => setTimeout(r, 120));
@@ -521,24 +621,37 @@ const moment = await page.evaluate(async () => {
   return {
     sheetOpen,
     formats,
+    descs,
+    helpAvailable,
+    helpText,
+    helpClosedByDefault,
     onScreen: sheetY < innerHeight,
     confirmed: !!done,
     title: done?.querySelector('.dte-done-title')?.textContent,
     file: done?.querySelector('.dte-done-file')?.textContent,
+    next: done?.querySelector('.dte-done-next')?.textContent,
     downloaded: clicks,
     announced: sr.querySelector('[aria-live]').textContent,
   };
 });
 check('export: the sheet offers exactly the three formats',
   moment.sheetOpen && moment.formats === 3 && moment.onScreen);
+check('export: each format says what you do with it, not what it is',
+  moment.descs.every((d) => /\b(Paste|Import|For)\b/.test(d)), moment.descs.join(' | '));
+check('export: guidance is available without leaving the panel',
+  moment.helpAvailable && /Figma cannot open a JSON file/.test(moment.helpText),
+  moment.helpAvailable ? 'help present' : 'no help offered');
 check('export: choosing one downloads it', moment.downloaded.length === 1, moment.downloaded[0]);
 check('export: lands on a confirmation, not a silent download',
   moment.confirmed && moment.title === 'Saved', `${moment.title} · ${moment.file}`);
+check('export: says what to do with the file, not just that it saved',
+  /Tokens Studio|var\(|Style Dictionary/.test(moment.next || ''), moment.next);
 check('export: the confirmation is announced to assistive tech',
   /downloaded/.test(moment.announced), moment.announced);
 
 const dismissed = await page.evaluate(async () => {
-  await new Promise((r) => setTimeout(r, 2000));
+  // The confirmation now holds long enough to read the next-step line.
+  await new Promise((r) => setTimeout(r, 3000));
   const sr = globalThis.__DTE__.app.shadow;
   return sr.querySelector('.dte-panel').dataset.sheet;
 });
