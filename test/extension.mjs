@@ -224,10 +224,15 @@ const closed = await page.evaluate(() => {
   const sr = document.querySelector('design-token-extractor').shadowRoot;
   return {
     state: sr.querySelector('.dte-panel').dataset.state,
-    stray: document.body.querySelectorAll(':scope > *:not(design-token-extractor)').length,
+    // The download anchor is appended to the document and removed on the very
+    // next line. This is the thing worth guarding: the page's own children are
+    // not our business, a leftover anchor of ours is.
+    strayAnchors: document.querySelectorAll('a[download]').length,
   };
 });
 check('toggle: closes the panel', closed.state === 'closed');
+check('runtime: the download anchor does not litter the page',
+  closed.strayAnchors === 0, `${closed.strayAnchors} left behind`);
 
 await context.close();
 server.close();

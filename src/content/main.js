@@ -264,12 +264,20 @@
       const blob = new Blob([file.text], { type: `${file.mime};charset=utf-8` });
       const url = URL.createObjectURL(blob);
 
-      // The anchor lives in the shadow root, so the page's DOM is never touched.
+      // The anchor goes in the document, not in our shadow root.
+      //
+      // Keeping it inside the shadow root is tidier and works in Blink, but
+      // download activation from inside a shadow tree is not something every
+      // engine guarantees, and a save button that silently does nothing on
+      // Firefox is a far worse outcome than one transient hidden node. It is
+      // removed on the next line, and the host element is already in the page
+      // regardless.
       const a = document.createElement('a');
       a.href = url;
       a.download = file.filename;
-      a.style.display = 'none';
-      this.shadow.appendChild(a);
+      a.rel = 'noopener';
+      a.style.cssText = 'position:fixed;left:-9999px;opacity:0';
+      (document.body || document.documentElement).appendChild(a);
       a.click();
       a.remove();
 
