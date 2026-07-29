@@ -11,7 +11,8 @@
     "test:ext": "node test/extension.mjs",
     "shots": "node test/harness.mjs --shots",
     "icons": "node tools/make-icons.mjs",
-    "package": "node tools/package.mjs"
+    "package": "node tools/package.mjs",
+    "store-assets": "node tools/store-assets.mjs"
   },
   "devDependencies": {
     "playwright": "^1.49.0"
