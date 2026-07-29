@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Northbound — a fixture with a deliberate design system</title>
+<style>
+  /* Every value below is deliberate, so the harness can assert on it:
+     - a 1.25 (major third) type scale: 13 / 16 / 20 / 25 / 31 / 39
+     - an 8px spacing grid, with one 13px outlier
+     - radii 4 / 8 / 12 / pill
+     - two shadows
+     - #E4E7EC and #E5E8ED, one just-noticeable step apart  */
+  :root {
+    --ink: #101317;
+    --slate: #4A5261;
+    --muted: #8B93A3;
+    --line: #E4E7EC;
+    --line-drift: #E5E8ED;
+    --paper: #FFFFFF;
+    --canvas: #F7F8FA;
+    --brand: #2F6BFF;
+    --brand-dark: #1F4FD8;
+    --mint: #12B886;
+
+    --sh-1: 0 1px 2px rgba(16, 19, 23, 0.06);
+    --sh-2: 0 8px 24px -6px rgba(16, 19, 23, 0.14);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: Inter, "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  .wrap { max-width: 880px; margin: 0 auto; padding: 64px 32px; }
+
+  header { display: flex; align-items: center; gap: 16px; margin-bottom: 48px; }
+  .logo {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: var(--brand); box-shadow: var(--sh-1);
+  }
+  nav { margin-left: auto; display: flex; gap: 24px; }
+  nav a { color: var(--slate); text-decoration: none; font-size: 13px; }
+
+  h1 { font-size: 39px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 16px; }
+  h2 { font-size: 31px; line-height: 1.2; font-weight: 650; margin: 48px 0 16px; }
+  h3 { font-size: 25px; line-height: 1.3; font-weight: 600; margin: 32px 0 8px; }
+  h4 { font-size: 20px; line-height: 1.4; font-weight: 600; margin: 24px 0 8px; }
+  p  { font-size: 16px; color: var(--slate); margin: 0 0 16px; }
+  small { font-size: 13px; color: var(--muted); }
+
+  .lede { font-size: 20px; color: var(--slate); margin-bottom: 32px; }
+
+  .actions { display: flex; gap: 12px; margin-bottom: 64px; }
+  .btn {
+    font-size: 16px; font-weight: 600; font-family: inherit;
+    padding: 12px 24px; border-radius: 8px; border: 1px solid transparent;
+    cursor: pointer;
+  }
+  .btn--primary { background: var(--brand); color: var(--paper); box-shadow: var(--sh-1); }
+  .btn--ghost { background: var(--paper); color: var(--ink); border-color: var(--line); }
+
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .card {
+    background: var(--paper);
+    border: 1px solid var(--line-drift);
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: var(--sh-2);
+  }
+  .card p { font-size: 16px; margin: 0; }
+
+  .pill {
+    display: inline-block;
+    font-size: 13px; font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: #E7F7F1; color: #0B7A5A;
+    margin-bottom: 8px;
+  }
+
+  /* The one value that is not on the grid. */
+  .aside {
+    margin-top: 48px; padding: 13px 24px;
+    background: var(--paper); border-left: 4px solid var(--mint);
+    border-radius: 4px;
+  }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 32px; font-size: 16px; }
+  th, td { text-align: left; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(--brand-dark); }
+
+  footer { margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo"></div>
+      <nav>
+        <a href="#product">Product</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#docs">Docs</a>
+      </nav>
+    </header>
+
+    <span class="pill">New</span>
+    <h1>Ship the system, not the screenshot</h1>
+    <p class="lede">Northbound turns the design decisions you already made into
+      something the rest of the team can actually build against.</p>
+
+    <div class="actions">
+      <button class="btn btn--primary">Start free</button>
+      <button class="btn btn--ghost">Read the docs</button>
+    </div>
+
+    <h2>What you get</h2>
+    <div class="cards">
+      <div class="card">
+        <h4>Tokens</h4>
+        <p>Every colour, size and space, named once and used everywhere.</p>
+      </div>
+      <div class="card">
+        <h4>Drift alerts</h4>
+        <p>Find the four greys that were meant to be one grey.</p>
+      </div>
+      <div class="card">
+        <h4>Handoff</h4>
+        <p>Export to the format the other half of your team already uses.</p>
+      </div>
+    </div>
+
+    <h3>Under the hood</h3>
+    <p>Values are read from computed styles, so what you get is what shipped —
+      not what the stylesheet intended. Use <code>--brand</code> to override.</p>
+
+    <div class="aside">
+      <small>This block sits at 13px padding, off the 8px grid on purpose.</small>
+    </div>
+
+    <table>
+      <thead><tr><th>Token</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td>Brand</td><td><code>#2F6BFF</code></td></tr>
+        <tr><td>Ink</td><td><code>#101317</code></td></tr>
+        <tr><td>Mint</td><td><code>#12B886</code></td></tr>
+      </tbody>
+    </table>
+
+    <footer><small>Northbound is a fixture page used to test extraction.</small></footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "design-token-extractor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Read any site's real design system and export it as tokens.",
+  "scripts": {
+    "lint": "node tools/check-syntax.mjs",
+    "test": "npm run lint && npm run test:unit && npm run test:ext",
+    "test:unit": "node test/harness.mjs",
+    "test:ext": "node test/extension.mjs",
+    "shots": "node test/harness.mjs --shots",
+    "icons": "node tools/make-icons.mjs",
+    "package": "node tools/package.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}
